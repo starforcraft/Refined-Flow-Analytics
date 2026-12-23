@@ -32,6 +32,6 @@ config="refinedflowanalytics.mixins.json"
 [[dependencies.refinedflowanalytics]]
     modId="refinedstorage"
     type="required"
-    versionRange="[3.3.0,)"
+    versionRange="[3.3.1,)"
     ordering="NONE"
     side="BOTH"

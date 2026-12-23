@@ -22,7 +22,7 @@ public final class CreativeModeTabItems {
     }
 
     private static void appendColored(final Consumer<ItemStack> consumer, final BlockColorMap<?, ?> blocks) {
-        blocks.forEach((color, id, block) -> {
+        blocks.forEach((color, _, block) -> {
             if (!blocks.isDefaultColor(color)) {
                 consumer.accept(new ItemStack(block.get()));
             }

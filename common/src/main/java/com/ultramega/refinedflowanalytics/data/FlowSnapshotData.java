@@ -86,7 +86,7 @@ public class FlowSnapshotData extends SavedData {
             final Supplier<Timing> timing = Suppliers.memoize(() -> {
                 try {
                     return FlowSnapshotNbtReader.readTiming(file);
-                } catch (final IOException | RuntimeException e) {
+                } catch (IOException | RuntimeException _) {
                     return new Timing(0, 0);
                 }
             });
@@ -98,7 +98,7 @@ public class FlowSnapshotData extends SavedData {
     private static FlowSnapshotData readFile(final Path file) {
         try {
             return FlowSnapshotNbtReader.read(file);
-        } catch (final NoSuchFileException e) {
+        } catch (NoSuchFileException _) {
             return new FlowSnapshotData();
         } catch (final IOException | RuntimeException e) {
             LOGGER.error("Could not read flow history {}. Keeping the original file and recording in memory for this session.", file, e);
@@ -145,7 +145,7 @@ public class FlowSnapshotData extends SavedData {
         this.history.forEachStored((offset, changes) -> {
             final CompoundTag deltas = new CompoundTag();
             changes.forEach((key, value) -> {
-                final int id = resourceIds.computeIfAbsent(key.resourceKey(), resource -> resourceIds.size() + 1);
+                final int id = resourceIds.computeIfAbsent(key.resourceKey(), _ -> resourceIds.size() + 1);
                 deltas.putLong(Integer.toString(key.sign() > 0 ? id : -id), value);
             });
             final CompoundTag snapshot = new CompoundTag();
@@ -155,7 +155,7 @@ public class FlowSnapshotData extends SavedData {
         });
         final CompoundTag pendingTag = new CompoundTag();
         this.pending.forEach((key, value) -> {
-            final int id = resourceIds.computeIfAbsent(key.resourceKey(), resource -> resourceIds.size() + 1);
+            final int id = resourceIds.computeIfAbsent(key.resourceKey(), _ -> resourceIds.size() + 1);
             pendingTag.putLong(Integer.toString(key.sign() > 0 ? id : -id), value);
         });
         final ListTag tickSnapshots = new ListTag();
@@ -163,7 +163,7 @@ public class FlowSnapshotData extends SavedData {
             final CompoundTag snapshot = new CompoundTag();
             final CompoundTag deltas = new CompoundTag();
             changes.forEach((key, value) -> {
-                final int id = resourceIds.computeIfAbsent(key.resourceKey(), resource -> resourceIds.size() + 1);
+                final int id = resourceIds.computeIfAbsent(key.resourceKey(), _ -> resourceIds.size() + 1);
                 deltas.putLong(Integer.toString(key.sign() > 0 ? id : -id), value);
             });
             snapshot.putInt("offset", offset);
@@ -172,7 +172,7 @@ public class FlowSnapshotData extends SavedData {
         });
         final CompoundTag tickPendingTag = new CompoundTag();
         this.tickPending.forEach((key, value) -> {
-            final int id = resourceIds.computeIfAbsent(key.resourceKey(), resource -> resourceIds.size() + 1);
+            final int id = resourceIds.computeIfAbsent(key.resourceKey(), _ -> resourceIds.size() + 1);
             tickPendingTag.putLong(Integer.toString(key.sign() > 0 ? id : -id), value);
         });
         final CompoundTag dictionary = new CompoundTag();
@@ -224,7 +224,7 @@ public class FlowSnapshotData extends SavedData {
             }
             try {
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (final AtomicMoveNotSupportedException e) {
+            } catch (AtomicMoveNotSupportedException _) {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
@@ -410,8 +410,16 @@ public class FlowSnapshotData extends SavedData {
         final Map<ResourceChangeKey, Long> result = new HashMap<>();
         // The resource list needs just the newest frame, not the complete graph window
         this.historyFor(desiredGranularity).forEachRecent(this.intervalsPerFrame(desiredGranularity), 1,
-            (index, changes) -> changes.forEach((key, amount) -> result.merge(key, amount, Long::sum)));
+            (_, changes) -> changes.forEach((key, amount) -> result.merge(key, amount, Long::sum)));
         return result;
+    }
+
+    /**
+     * Copies the needed history right away. Adding it up can take a while for long windows, so that is left to the executor.
+     */
+    public CompletableFuture<FlowSummary> getSummary(final FlowWindow window, final Executor executor) {
+        final var recent = this.history.recent(this.intervalsPerFrame(window.getFrameTicks()), FlowWindow.FRAMES);
+        return CompletableFuture.supplyAsync(() -> FlowSummary.of(recent, window, DATA_GRANULARITY), executor);
     }
 
     static final class Restore {

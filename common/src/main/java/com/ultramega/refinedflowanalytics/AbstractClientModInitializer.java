@@ -6,8 +6,10 @@ import com.ultramega.refinedflowanalytics.registry.ModMenus;
 import com.ultramega.refinedflowanalytics.screen.FlowDetectorScreen;
 import com.ultramega.refinedflowanalytics.screen.FlowGridScreen;
 import com.ultramega.refinedflowanalytics.screen.FlowMonitorScreen;
+import com.ultramega.refinedflowanalytics.screen.FlowNetworkMonitorPage;
 
 import com.refinedmods.refinedstorage.common.AbstractClientModInitializer.ScreenRegistration;
+import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
 
 import net.minecraft.client.Minecraft;
 
@@ -18,7 +20,15 @@ public abstract class AbstractClientModInitializer {
         registration.register(ModMenus.getFlowDetectorMenu(), FlowDetectorScreen::new);
     }
 
+    protected static void registerNetworkMonitorPages() {
+        RefinedStorageClientApi.INSTANCE.registerNetworkMonitorPage(FlowNetworkMonitorPage::new);
+    }
+
     protected static void updateMenuState(final MenuStateUpdateMessage message) {
+        if (message.state() instanceof MenuState.Summary(var summary)) {
+            FlowNetworkMonitorPage.update(message, summary);
+            return;
+        }
         if ((message.state() instanceof MenuState.Snapshot
             || message.state() instanceof MenuState.DetailedSnapshot)
             && Minecraft.getInstance().screen instanceof FlowGridScreen screen

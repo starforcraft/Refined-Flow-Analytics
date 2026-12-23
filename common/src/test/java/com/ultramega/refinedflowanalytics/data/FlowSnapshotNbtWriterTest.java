@@ -2,18 +2,12 @@ package com.ultramega.refinedflowanalytics.data;
 
 import com.ultramega.refinedflowanalytics.resource.ResourceChangeKey;
 
-import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
-import com.refinedmods.refinedstorage.common.api.RefinedStorageApiProxy;
-import com.refinedmods.refinedstorage.common.api.support.resource.ResourceType;
-import com.refinedmods.refinedstorage.common.support.registry.PlatformRegistryImpl;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
-import com.refinedmods.refinedstorage.common.support.resource.ResourceTypes;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,8 +21,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.BeforeAll;
@@ -47,19 +39,7 @@ class FlowSnapshotNbtWriterTest {
 
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        final PlatformRegistryImpl<ResourceType> types = new PlatformRegistryImpl<>();
-        types.register(Identifier.fromNamespaceAndPath("refinedstorage", "item"), ResourceTypes.ITEM);
-        types.register(Identifier.fromNamespaceAndPath("refinedstorage", "fluid"), ResourceTypes.FLUID);
-        final RefinedStorageApi api = (RefinedStorageApi) Proxy.newProxyInstance(RefinedStorageApi.class.getClassLoader(),
-            new Class<?>[]{RefinedStorageApi.class}, (proxy, method, args) -> {
-                if ("getResourceTypeRegistry".equals(method.getName())) {
-                    return types;
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
-        ((RefinedStorageApiProxy) RefinedStorageApi.INSTANCE).setDelegate(api);
+        MinecraftBootstrap.run();
     }
 
     @Test
@@ -82,8 +62,8 @@ class FlowSnapshotNbtWriterTest {
         final CompoundTag streamed = this.saveAndCompare(data);
         final FlowSnapshotData loaded = FlowSnapshotData.load(streamed);
         assertEquals(data.getSnapshots(), loaded.getSnapshots());
-        assertArrayEquals(data.getSamples(key -> true, 1, 209).inflow(), loaded.getSamples(key -> true, 1, 209).inflow());
-        assertArrayEquals(data.getSamples(key -> true, 1, 209).outflow(), loaded.getSamples(key -> true, 1, 209).outflow());
+        assertArrayEquals(data.getSamples(_ -> true, 1, 209).inflow(), loaded.getSamples(_ -> true, 1, 209).inflow());
+        assertArrayEquals(data.getSamples(_ -> true, 1, 209).outflow(), loaded.getSamples(_ -> true, 1, 209).outflow());
         for (int i = 0; i < 20; i++) {
             data.tick();
             loaded.tick();
@@ -241,15 +221,15 @@ class FlowSnapshotNbtWriterTest {
 
     private void assertSameHistory(final FlowSnapshotData expected, final FlowSnapshotData actual) {
         assertEquals(expected.getSnapshots(), actual.getSnapshots());
-        assertArrayEquals(expected.getSamples(key -> true, 1, 209).inflow(), actual.getSamples(key -> true, 1, 209).inflow());
-        assertArrayEquals(expected.getSamples(key -> true, 1, 209).outflow(), actual.getSamples(key -> true, 1, 209).outflow());
+        assertArrayEquals(expected.getSamples(_ -> true, 1, 209).inflow(), actual.getSamples(_ -> true, 1, 209).inflow());
+        assertArrayEquals(expected.getSamples(_ -> true, 1, 209).outflow(), actual.getSamples(_ -> true, 1, 209).outflow());
         // Complete the partially recorded second and compare pending tick as well as second-level flow.
         for (int tick = 0; tick < 20; tick++) {
             expected.tick();
             actual.tick();
         }
         assertEquals(expected.getSnapshots(), actual.getSnapshots());
-        assertEquals(expected.getRollingFlow(key -> true, 20), actual.getRollingFlow(key -> true, 20));
+        assertEquals(expected.getRollingFlow(_ -> true, 20), actual.getRollingFlow(_ -> true, 20));
     }
 
     private CompoundTag saveAndCompare(final FlowSnapshotData data) throws IOException {

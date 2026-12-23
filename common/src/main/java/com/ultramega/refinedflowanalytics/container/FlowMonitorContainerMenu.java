@@ -6,6 +6,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.FlowDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.MonitorItemVisibility;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import com.refinedmods.refinedstorage.common.api.support.resource.ResourceContainer;
 import com.refinedmods.refinedstorage.common.support.RedstoneMode;
@@ -42,8 +43,9 @@ public class FlowMonitorContainerMenu extends AbstractResourceContainerMenu {
         this.registerProperty(new ClientProperty<>(FlowMonitorProperties.FLOW_TEXT, FlowDirection.NET));
         this.registerProperty(new ClientProperty<>(FlowMonitorProperties.GRANULARITY, Granularity.SECOND));
         this.registerProperty(new ClientProperty<>(FlowMonitorProperties.LINE_STYLE, LineStyle.EXACT));
+        this.registerProperty(new ClientProperty<>(FlowMonitorProperties.VALUE_SCALE, ValueScale.LINEAR));
         this.addSlots(playerInventory, ResourceContainerImpl.createForFilter(resourceContainerData));
-        this.stillValid = p -> true;
+        this.stillValid = _ -> true;
     }
 
     public FlowMonitorContainerMenu(final int syncId,
@@ -80,6 +82,11 @@ public class FlowMonitorContainerMenu extends AbstractResourceContainerMenu {
             FlowMonitorProperties.LINE_STYLE,
             storageMonitor::getLineStyle,
             storageMonitor::setLineStyle
+        ));
+        this.registerProperty(new ServerProperty<>(
+            FlowMonitorProperties.VALUE_SCALE,
+            storageMonitor::getValueScale,
+            storageMonitor::setValueScale
         ));
         this.addSlots(player.getInventory(), resourceContainer);
         this.stillValid = p -> Container.stillValidBlockEntity(storageMonitor, p);

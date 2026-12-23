@@ -1,5 +1,7 @@
 package com.ultramega.refinedflowanalytics.network;
 
+import com.ultramega.refinedflowanalytics.data.FlowSummary;
+import com.ultramega.refinedflowanalytics.data.FlowWindow;
 import com.ultramega.refinedflowanalytics.resource.ResourceChangeGranularityKey;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 
@@ -26,7 +28,9 @@ public sealed interface MenuState {
         SNAPSHOT_REQUEST,
         DETAILED_REQUEST,
         SNAPSHOT,
-        DETAILED_SNAPSHOT;
+        DETAILED_SNAPSHOT,
+        SUMMARY_REQUEST,
+        SUMMARY;
 
         private static final Kind[] VALUES = values();
         private static final StreamCodec<ByteBuf, Kind> STREAM_CODEC = ByteBufCodecs.idMapper(id -> {
@@ -42,6 +46,8 @@ public sealed interface MenuState {
                 case DETAILED_REQUEST -> DetailedRequest.STREAM_CODEC;
                 case SNAPSHOT -> Snapshot.STREAM_CODEC;
                 case DETAILED_SNAPSHOT -> DetailedSnapshot.STREAM_CODEC;
+                case SUMMARY_REQUEST -> SummaryRequest.STREAM_CODEC;
+                case SUMMARY -> Summary.STREAM_CODEC;
             };
         }
     }
@@ -112,6 +118,35 @@ public sealed interface MenuState {
         @Override
         public Kind kind() {
             return Kind.DETAILED_SNAPSHOT;
+        }
+    }
+
+    /**
+     * Requests the flow of the network that the opened Network Monitor shows.
+     */
+    record SummaryRequest(FlowWindow window) implements MenuState {
+        public static final StreamCodec<ByteBuf, SummaryRequest> STREAM_CODEC = FlowWindow.STREAM_CODEC.map(SummaryRequest::new, SummaryRequest::window);
+
+        public SummaryRequest {
+            Objects.requireNonNull(window);
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.SUMMARY_REQUEST;
+        }
+    }
+
+    record Summary(FlowSummary data) implements MenuState {
+        public static final StreamCodec<RegistryFriendlyByteBuf, Summary> STREAM_CODEC = FlowSummary.STREAM_CODEC.map(Summary::new, Summary::data);
+
+        public Summary {
+            Objects.requireNonNull(data);
+        }
+
+        @Override
+        public Kind kind() {
+            return Kind.SUMMARY;
         }
     }
 

@@ -6,6 +6,7 @@ import com.ultramega.refinedflowanalytics.resource.ResourceChangeGranularityKey;
 import com.ultramega.refinedflowanalytics.screen.components.FlowGraph;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.MonitorItemVisibility;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
@@ -66,9 +67,13 @@ public class FlowMonitorRenderer implements BlockEntityRenderer<FlowMonitorBlock
             return;
         }
         final LineStyle style = monitor.getLineStyle();
+        final ValueScale valueScale = monitor.getValueScale();
         Display display = this.displays.get(monitor);
-        if (display == null || display.revision() != monitor.getDisplayRevision() || display.style() != style) {
-            display = this.createDisplay(monitor, resource, style);
+        if (display == null
+            || display.revision() != monitor.getDisplayRevision()
+            || display.style() != style
+            || display.valueScale() != valueScale) {
+            display = this.createDisplay(monitor, resource, style, valueScale);
             this.displays.put(monitor, display);
         }
 
@@ -128,12 +133,16 @@ public class FlowMonitorRenderer implements BlockEntityRenderer<FlowMonitorBlock
         pose.popPose();
     }
 
-    private Display createDisplay(final FlowMonitorBlockEntity monitor, final PlatformResourceKey resource, final LineStyle style) {
+    private Display createDisplay(final FlowMonitorBlockEntity monitor,
+                                  final PlatformResourceKey resource,
+                                  final LineStyle style,
+                                  final ValueScale valueScale) {
         final long[] inflow = monitor.getDisplayInflow();
         final long[] outflow = monitor.getDisplayOutflow();
         final FlowGraph graph = new FlowGraph();
         graph.setMinimumVisibleSamples(FlowHistoryNetworkComponent.MONITOR_SAMPLES);
         graph.lineStyle = style;
+        graph.setValueScale(valueScale);
         graph.setGraphPos(0, (int) GRAPH_HEIGHT);
         graph.setData(Map.of(
             new ResourceChangeGranularityKey(resource, (short) 1, monitor.getGranularity().getTickAmount()), inflow,
@@ -141,7 +150,7 @@ public class FlowMonitorRenderer implements BlockEntityRenderer<FlowMonitorBlock
         ), monitor.getGranularity());
         final List<Quad> quads = new ArrayList<>();
         graph.drawGraphs((x1, y1, x2, y2, color, thickness, lineStyle) -> this.line(quads, x1, y1, x2, y2, color, thickness, lineStyle));
-        return new Display(monitor.getDisplayRevision(), style, List.copyOf(quads),
+        return new Display(monitor.getDisplayRevision(), style, valueScale, List.copyOf(quads),
             inflow.length == 0 ? 0 : inflow[inflow.length - 1],
             outflow.length == 0 ? 0 : outflow[outflow.length - 1]);
     }
@@ -213,7 +222,7 @@ public class FlowMonitorRenderer implements BlockEntityRenderer<FlowMonitorBlock
         private long seed;
     }
 
-    private record Display(long revision, LineStyle style, List<Quad> quads, long inflow, long outflow) {
+    private record Display(long revision, LineStyle style, ValueScale valueScale, List<Quad> quads, long inflow, long outflow) {
     }
 
     private record Quad(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4,

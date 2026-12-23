@@ -10,6 +10,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.ResourceView;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -98,6 +99,16 @@ public class FlowGridContainerMenu extends AbstractContainerMenu {
     public void setLineStyle(final LineStyle value) {
         if (this.world.isClientSide()) {
             Platform.getClientConfig().getFlowGrid().setLineStyle(value);
+        }
+    }
+
+    public ValueScale getValueScale() {
+        return this.world.isClientSide() ? Platform.getClientConfig().getFlowGrid().getValueScale() : ValueScale.LINEAR;
+    }
+
+    public void setValueScale(final ValueScale value) {
+        if (this.world.isClientSide()) {
+            Platform.getClientConfig().getFlowGrid().setValueScale(value);
         }
     }
 

@@ -37,7 +37,7 @@ public class FlowDetectorContainerMenu extends AbstractSingleAmountContainerMenu
         this.registerProperty(new ClientProperty<>(PropertyTypes.FUZZY_MODE, false));
         this.registerProperty(new ClientProperty<>(FlowDetectorProperties.MODE, DetectorMode.EQUAL));
         this.registerProperty(new ClientProperty<>(FlowDetectorProperties.DIRECTION, FlowDirection.INFLOW));
-        this.stillValid = p -> true;
+        this.stillValid = _ -> true;
     }
 
     public FlowDetectorContainerMenu(final int syncId,

@@ -54,7 +54,7 @@ final class FlowSnapshotNbtReader {
         try {
             final int index = Integer.parseInt(id);
             return index > 0 && id.equals(Integer.toString(index));
-        } catch (final NumberFormatException e) {
+        } catch (NumberFormatException _) {
             return false;
         }
     }

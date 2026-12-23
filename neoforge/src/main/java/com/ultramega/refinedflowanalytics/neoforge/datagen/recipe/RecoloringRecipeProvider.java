@@ -25,11 +25,11 @@ public final class RecoloringRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
-        ModBlocks.INSTANCE.getFlowGrid().forEach((color, id, block) ->
+        ModBlocks.INSTANCE.getFlowGrid().forEach((color, _, block) ->
             this.output.accept(this.recipeId(color, "grids"),
                 RecoloringRecipe.create(ModTags.FLOW_GRIDS, color, block.get(), this.registries), null));
 
-        ModBlocks.INSTANCE.getFlowDetector().forEach((color, id, block) ->
+        ModBlocks.INSTANCE.getFlowDetector().forEach((color, _, block) ->
             this.output.accept(this.recipeId(color, "detectors"),
                 RecoloringRecipe.create(ModTags.FLOW_DETECTORS, color, block.get(), this.registries), null));
     }

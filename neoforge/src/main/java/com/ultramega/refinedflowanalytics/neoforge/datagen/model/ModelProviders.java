@@ -61,7 +61,7 @@ public final class ModelProviders extends ModelProvider {
         final Identifier inactive = NORTH_CUTOUT_MODEL.create(
             createFlowAnalyticsIdentifier("block/flow_grid/inactive"), gridTextures("inactive"), blockModels.modelOutput
         );
-        ModBlocks.INSTANCE.getFlowGrid().forEach((color, id, block) -> {
+        ModBlocks.INSTANCE.getFlowGrid().forEach((color, _, block) -> {
             final Identifier active = EMISSIVE_NORTH_CUTOUT_MODEL.create(
                 createFlowAnalyticsIdentifier("block/flow_grid/" + color.getName()),
                 gridTextures(color.getName()), blockModels.modelOutput

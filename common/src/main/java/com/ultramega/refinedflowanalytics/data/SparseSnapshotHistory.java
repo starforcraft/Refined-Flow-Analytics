@@ -2,6 +2,7 @@ package com.ultramega.refinedflowanalytics.data;
 
 import java.util.AbstractList;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
@@ -114,9 +115,28 @@ final class SparseSnapshotHistory<K> {
         }
     }
 
+    /**
+     * Copies the newest intervals, divided into frames. The start of a frame stays the same while new intervals are recorded,
+     * so the amounts of finished frames don't change. The newest frame is incomplete until enough intervals are recorded.
+     */
+    Recent<K> recent(final int intervalsPerFrame, final int maxFrames) {
+        final int newest = Math.min(this.intervalCount, (int) Math.floorMod(this.nextSequence - 1, (long) intervalsPerFrame) + 1);
+        final int intervals = (int) Math.min(this.intervalCount, newest + (maxFrames - 1L) * intervalsPerFrame);
+        final List<Snapshot<K>> newestFirst = new ArrayList<>();
+        final var iterator = this.snapshots.descendingIterator();
+        while (iterator.hasNext()) {
+            final Snapshot<K> snapshot = iterator.next();
+            if (this.nextSequence - snapshot.sequence() > intervals) {
+                break;
+            }
+            newestFirst.add(snapshot);
+        }
+        return new Recent<>(newestFirst, this.nextSequence, intervals, newest, intervalsPerFrame);
+    }
+
     long sumRecent(final int intervals, final Predicate<K> matches) {
         final long[] total = {0};
-        this.forEachRecent(intervals, 1, (index, changes) -> changes.forEach((key, amount) -> {
+        this.forEachRecent(intervals, 1, (_, changes) -> changes.forEach((key, amount) -> {
             if (matches.test(key)) {
                 total[0] += amount;
             }
@@ -186,6 +206,24 @@ final class SparseSnapshotHistory<K> {
         void accept(int offset, Map<K, Long> deltas) throws E;
     }
 
-    private record Snapshot<K>(long sequence, Map<K, Long> deltas) {
+    /**
+     * An independent copy that can be read on another thread.
+     */
+    record Recent<K>(List<Snapshot<K>> newestFirst, long nextSequence, int intervals, int newestIntervals, int intervalsPerFrame) {
+        int frames() {
+            return this.intervals == 0 ? 0 : 1 + Math.ceilDiv(this.intervals - this.newestIntervals, this.intervalsPerFrame);
+        }
+
+        void forEach(final BiConsumer<Integer, Map<K, Long>> consumer) {
+            final int newestFrame = this.frames() - 1;
+            for (final Snapshot<K> snapshot : this.newestFirst) {
+                final long age = this.nextSequence - 1 - snapshot.sequence();
+                final long framesAgo = age < this.newestIntervals ? 0 : 1 + (age - this.newestIntervals) / this.intervalsPerFrame;
+                consumer.accept(newestFrame - (int) framesAgo, snapshot.deltas());
+            }
+        }
+    }
+
+    record Snapshot<K>(long sequence, Map<K, Long> deltas) {
     }
 }

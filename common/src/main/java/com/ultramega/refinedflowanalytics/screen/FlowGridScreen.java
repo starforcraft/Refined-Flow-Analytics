@@ -16,14 +16,13 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirectionSideButtonWidget;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingTypeSideButtonWidget;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScaleSideButtonWidget;
 import com.ultramega.refinedflowanalytics.util.TickScheduler;
 
 import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 import com.refinedmods.refinedstorage.common.api.support.resource.ResourceRendering;
 import com.refinedmods.refinedstorage.common.support.AbstractBaseScreen;
-import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
-import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import com.refinedmods.refinedstorage.common.support.widget.History;
 import com.refinedmods.refinedstorage.common.support.widget.ScrollbarWidget;
 import com.refinedmods.refinedstorage.common.support.widget.SearchFieldWidget;
@@ -115,7 +114,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         super.init();
         this.doneButton = Button.builder(
             Component.translatable("gui.done"),
-            b -> this.onClose()
+            _ -> this.onClose()
         ).bounds(this.leftPos + 198, this.topPos + 205, 46, 20).build();
         this.addRenderableWidget(this.doneButton);
 
@@ -132,6 +131,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         this.addSideButton(new ResourceViewSideButtonWidget(this.getMenu(), this::onResourceViewChanged));
         this.addSideButton(new GranularitySideButtonWidget(this.getMenu(), this::onGranularityChanged));
         this.addSideButton(new LineStyleSideButtonWidget(this.getMenu()));
+        this.addSideButton(new ValueScaleSideButtonWidget(this.getMenu()));
         this.buttonLayout = null;
         this.rebuildItemButtonsIfNeeded();
         this.updateControlVisibility();
@@ -510,7 +510,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
     }
 
     private String formatAmount(final PlatformResourceKey resourceKey, final long amount) {
-        return RefinedStorageClientApi.INSTANCE.getResourceRendering(resourceKey.getClass()).formatAmount(amount, true);
+        return FlowRateFormatter.formatAmount(resourceKey, amount);
     }
 
     private void updateEstimateLabels(final PlatformResourceKey resourceKey, final FlowEstimate estimate) {
@@ -531,19 +531,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         if (!estimate.available()) {
             return "—" + target.perStr();
         }
-        final double amount = estimate.forTicks(target.getTickAmount());
-        final double magnitude = Math.abs(amount);
-        final String formatted;
-        if (resourceKey instanceof ItemResource && magnitude < 1000) {
-            formatted = FlowEstimate.formatNumber(magnitude);
-        } else if (resourceKey instanceof FluidResource && magnitude < 1000) {
-            formatted = FlowEstimate.formatNumber(resourceKey.getResourceType().getDisplayAmount(1) * magnitude) + " B";
-        } else if (magnitude > 0 && magnitude < 1000 && magnitude != Math.rint(magnitude)) {
-            formatted = FlowEstimate.formatNumber(magnitude) + " × " + this.formatAmount(resourceKey, 1);
-        } else {
-            formatted = this.formatAmount(resourceKey, Math.round(magnitude));
-        }
-        return (amount < 0 ? "-" : amount > 0 ? "+" : "") + formatted + target.perStr();
+        return FlowRateFormatter.format(resourceKey, estimate.forTicks(target.getTickAmount()), target);
     }
 
     @Override
@@ -583,6 +571,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         }
         super.extractBackground(graphics, mouseX, mouseY, partialTicks);
         this.graph.lineStyle = this.getMenu().getLineStyle();
+        this.graph.setValueScale(this.getMenu().getValueScale());
         if (this.showingDetails) {
             this.renderDetailedGenerationStats(graphics, mouseX, mouseY);
         } else {

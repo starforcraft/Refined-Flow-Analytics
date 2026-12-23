@@ -21,9 +21,9 @@ public final class BlockDropsProvider extends BlockLootSubProvider {
 
     @Override
     protected void generate() {
-        ModBlocks.INSTANCE.getFlowGrid().forEach((color, id, block) -> this.drop(block.get()));
+        ModBlocks.INSTANCE.getFlowGrid().forEach((_, _, block) -> this.drop(block.get()));
         this.drop(ModBlocks.getFlowMonitor());
-        ModBlocks.INSTANCE.getFlowDetector().forEach((color, id, block) -> this.drop(block.get()));
+        ModBlocks.INSTANCE.getFlowDetector().forEach((_, _, block) -> this.drop(block.get()));
     }
 
     private void drop(final Block block) {

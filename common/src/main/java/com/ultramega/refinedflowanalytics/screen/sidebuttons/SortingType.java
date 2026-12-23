@@ -38,7 +38,7 @@ public enum SortingType {
             .collect(Collectors.toMap(
                 Map.Entry::getKey,
                 Map.Entry::getValue,
-                (first, second) -> first,
+                (first, _) -> first,
                 LinkedHashMap::new
             ));
     }

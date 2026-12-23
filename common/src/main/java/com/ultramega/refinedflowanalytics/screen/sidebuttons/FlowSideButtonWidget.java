@@ -32,7 +32,7 @@ abstract class FlowSideButtonWidget<T extends Enum<T>> extends AbstractSideButto
                                    final UnaryOperator<T> next,
                                    @Nullable final UnaryOperator<T> previous,
                                    final Function<T, Identifier> sprite) {
-        super(button -> setter.accept(next.apply(getter.get())));
+        super(_ -> setter.accept(next.apply(getter.get())));
         this.translationKey = "flow." + translationKey;
         this.getter = getter;
         this.setter = setter;

@@ -42,6 +42,27 @@ public record FlowEstimate(long recordedTicks, double netPerTick) {
         return formatNumber(seconds / 86400) + " d";
     }
 
+    /**
+     * Formats a duration as one short number, for places without much space.
+     */
+    public static String formatDuration(final double ticks) {
+        final double seconds = ticks / 20;
+        if (seconds < 60) {
+            return roundDuration(seconds) + " s";
+        }
+        if (seconds < 3600) {
+            return roundDuration(seconds / 60) + " min";
+        }
+        if (seconds < 86400) {
+            return roundDuration(seconds / 3600) + " h";
+        }
+        return roundDuration(seconds / 86400) + " d";
+    }
+
+    private static String roundDuration(final double value) {
+        return formatNumber(value < 10 ? Math.round(value * 10) / 10.0 : Math.floor(value));
+    }
+
     public static String formatNumber(final double value) {
         final double magnitude = Math.abs(value);
         final String pattern = magnitude > 0 && magnitude < 0.01 ? "0.##E0" : "0.##";

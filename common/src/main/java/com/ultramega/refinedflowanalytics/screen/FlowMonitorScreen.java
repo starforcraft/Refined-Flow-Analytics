@@ -8,6 +8,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.GranularitySideButt
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyleSideButtonWidget;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.MonitorDisplaySideButtonWidget;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.MonitorItemVisibility;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScaleSideButtonWidget;
 
 import com.refinedmods.refinedstorage.common.support.AbstractBaseScreen;
 import com.refinedmods.refinedstorage.common.support.containermenu.PropertyTypes;
@@ -55,6 +56,9 @@ public class FlowMonitorScreen extends AbstractBaseScreen<FlowMonitorContainerMe
         ));
         this.addSideButton(new LineStyleSideButtonWidget(
             this.getMenu().getProperty(FlowMonitorProperties.LINE_STYLE)
+        ));
+        this.addSideButton(new ValueScaleSideButtonWidget(
+            this.getMenu().getProperty(FlowMonitorProperties.VALUE_SCALE)
         ));
     }
 

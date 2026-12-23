@@ -9,6 +9,7 @@ import com.refinedmods.refinedstorage.common.AbstractClientModInitializer.Screen
 import com.refinedmods.refinedstorage.common.AbstractClientModInitializer.ScreenRegistration;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,6 +24,7 @@ public final class ClientModInitializerImpl extends AbstractClientModInitializer
     public void onInitializeClient() {
         this.registerPacketHandlers();
         this.registerBlockEntityRenderers();
+        ClientLifecycleEvents.CLIENT_STARTED.register(_ -> registerNetworkMonitorPages());
         registerScreens(new ScreenRegistration() {
             @Override
             public <M extends AbstractContainerMenu, U extends Screen & MenuAccess<M>> void register(
@@ -37,12 +39,12 @@ public final class ClientModInitializerImpl extends AbstractClientModInitializer
     private void registerPacketHandlers() {
         ClientPlayNetworking.registerGlobalReceiver(
             MenuStateUpdateMessage.TYPE,
-            (message, context) -> updateMenuState(message)
+            (message, _) -> updateMenuState(message)
         );
     }
 
     private void registerBlockEntityRenderers() {
-        BlockEntityRenderers.register(ModBlockEntities.getFlowMonitor(), context -> new FlowMonitorRenderer());
+        BlockEntityRenderers.register(ModBlockEntities.getFlowMonitor(), _ -> new FlowMonitorRenderer());
     }
 
 }

@@ -63,8 +63,8 @@ public final class ModInitializer extends AbstractModInitializer {
         eventBus.addListener(this::registerPayloads);
         eventBus.addListener(this::registerCapabilities);
         eventBus.addListener(this::buildCreativeTabs);
-        NeoForge.EVENT_BUS.addListener((final ServerTickEvent.Post event) -> RefinedFlowAnalyticsMod.tick());
-        NeoForge.EVENT_BUS.addListener((final ServerStoppedEvent event) -> RefinedFlowAnalyticsMod.serverStopped());
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post _) -> RefinedFlowAnalyticsMod.tick());
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent _) -> RefinedFlowAnalyticsMod.serverStopped());
 
         if (FMLEnvironment.getDist() == Dist.CLIENT) {
             ClientModInitializer.register(eventBus);
@@ -131,11 +131,11 @@ public final class ModInitializer extends AbstractModInitializer {
 
     private void registerCapabilities(final RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),
-            ModBlockEntities.getFlowGrid(), (be, side) -> be.getContainerProvider());
+            ModBlockEntities.getFlowGrid(), (be, _) -> be.getContainerProvider());
         event.registerBlockEntity(RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),
-            ModBlockEntities.getFlowMonitor(), (be, side) -> be.getContainerProvider());
+            ModBlockEntities.getFlowMonitor(), (be, _) -> be.getContainerProvider());
         event.registerBlockEntity(RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(),
-            ModBlockEntities.getFlowDetector(), (be, side) -> be.getContainerProvider());
+            ModBlockEntities.getFlowDetector(), (be, _) -> be.getContainerProvider());
     }
 
     private record ForgeRegistryCallback<T>(DeferredRegister<T> registry) implements RegistryCallback<T> {

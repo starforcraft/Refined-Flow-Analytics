@@ -74,17 +74,17 @@ public final class ModInitializerImpl extends AbstractModInitializer implements 
         this.registerLookups();
         this.registerNetworking();
 
-        ServerTickEvents.END_SERVER_TICK.register(server -> RefinedFlowAnalyticsMod.tick());
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> RefinedFlowAnalyticsMod.serverStopped());
+        ServerTickEvents.END_SERVER_TICK.register(_ -> RefinedFlowAnalyticsMod.tick());
+        ServerLifecycleEvents.SERVER_STOPPED.register(_ -> RefinedFlowAnalyticsMod.serverStopped());
     }
 
     private void registerLookups() {
         RefinedStorageFabricApi.INSTANCE.getNetworkNodeContainerProviderLookup().registerForBlockEntity(
-            (be, side) -> be.getContainerProvider(), ModBlockEntities.getFlowGrid());
+            (be, _) -> be.getContainerProvider(), ModBlockEntities.getFlowGrid());
         RefinedStorageFabricApi.INSTANCE.getNetworkNodeContainerProviderLookup().registerForBlockEntity(
-            (be, side) -> be.getContainerProvider(), ModBlockEntities.getFlowMonitor());
+            (be, _) -> be.getContainerProvider(), ModBlockEntities.getFlowMonitor());
         RefinedStorageFabricApi.INSTANCE.getNetworkNodeContainerProviderLookup().registerForBlockEntity(
-            (be, side) -> be.getContainerProvider(), ModBlockEntities.getFlowDetector());
+            (be, _) -> be.getContainerProvider(), ModBlockEntities.getFlowDetector());
     }
 
     private void registerNetworking() {

@@ -14,6 +14,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
@@ -23,9 +24,14 @@ public final class ClientModInitializer extends AbstractClientModInitializer {
     }
 
     public static void register(final IEventBus eventBus) {
+        eventBus.addListener(ClientModInitializer::onClientSetup);
         eventBus.addListener(ClientModInitializer::onRegisterMenuScreens);
         eventBus.addListener(ClientModInitializer::registerClientPayloads);
         eventBus.addListener(ClientModInitializer::registerRenderers);
+    }
+
+    private static void onClientSetup(final FMLClientSetupEvent event) {
+        event.enqueueWork(AbstractClientModInitializer::registerNetworkMonitorPages);
     }
 
     @SubscribeEvent
@@ -44,12 +50,12 @@ public final class ClientModInitializer extends AbstractClientModInitializer {
     private static void registerClientPayloads(final RegisterClientPayloadHandlersEvent event) {
         event.register(
             MenuStateUpdateMessage.TYPE,
-            (message, context) -> handleMenuState(message)
+            (message, _) -> handleMenuState(message)
         );
     }
 
     private static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.getFlowMonitor(), context -> new FlowMonitorRenderer());
+        event.registerBlockEntityRenderer(ModBlockEntities.getFlowMonitor(), _ -> new FlowMonitorRenderer());
     }
 
     public static void handleMenuState(final MenuStateUpdateMessage message) {

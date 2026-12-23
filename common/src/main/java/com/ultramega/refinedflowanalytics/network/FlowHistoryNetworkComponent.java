@@ -2,6 +2,8 @@ package com.ultramega.refinedflowanalytics.network;
 
 import com.ultramega.refinedflowanalytics.api.StorageSourceChangeContext;
 import com.ultramega.refinedflowanalytics.data.FlowSnapshotData;
+import com.ultramega.refinedflowanalytics.data.FlowSummary;
+import com.ultramega.refinedflowanalytics.data.FlowWindow;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 
 import com.refinedmods.refinedstorage.api.network.Network;
@@ -14,15 +16,18 @@ import com.refinedmods.refinedstorage.api.storage.root.RootStorageListener;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.UnaryOperator;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
 public final class FlowHistoryNetworkComponent implements NetworkComponent {
@@ -36,6 +41,7 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
     private final RootStorageListener listener = this::changed;
     private final Map<Query, FlowSnapshotData.Samples> queries = new HashMap<>();
     private final Map<RollingQuery, FlowSnapshotData.FlowTotals> rollingQueries = new HashMap<>();
+    private final Map<FlowWindow, CachedSummary> summaries = new EnumMap<>(FlowWindow.class);
 
     @Nullable
     private FlowSnapshotData data;
@@ -80,8 +86,7 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
             OWNERS.remove(this.historyId, this);
         }
         this.nodes.clear();
-        this.queries.clear();
-        this.rollingQueries.clear();
+        this.clearQueries();
     }
 
     @Override
@@ -124,7 +129,7 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
         if (this.data == null) {
             return new FlowSnapshotData.Samples(new long[0], new long[0]);
         }
-        return this.queries.computeIfAbsent(new Query(resource, fuzzy, granularity), key -> {
+        return this.queries.computeIfAbsent(new Query(resource, fuzzy, granularity), _ -> {
             final ResourceKey normalized = normalizer.apply(resource);
             return this.data.getSamples(candidate -> normalized.equals(normalizer.apply(candidate)), granularity, MONITOR_SAMPLES);
         });
@@ -138,16 +143,31 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
         if (this.data == null) {
             return new FlowSnapshotData.FlowTotals(0, 0, 0);
         }
-        return this.rollingQueries.computeIfAbsent(new RollingQuery(resource, fuzzy, windowTicks), key -> {
+        return this.rollingQueries.computeIfAbsent(new RollingQuery(resource, fuzzy, windowTicks), _ -> {
             final ResourceKey normalized = normalizer.apply(resource);
             return this.data.getRollingFlow(candidate -> normalized.equals(normalizer.apply(candidate)), windowTicks);
         });
     }
 
+    public CompletableFuture<FlowSummary> getSummary(final FlowWindow window) {
+        this.resolveHistory();
+        if (!this.recording || this.data == null) {
+            return CompletableFuture.completedFuture(FlowSummary.notRecording(window));
+        }
+        final long now = Util.getMillis();
+        final CachedSummary cached = this.summaries.get(window);
+        // Half of the refresh interval, so that a request that arrives slightly early still gets new data
+        if (cached != null && (!cached.summary().isDone() || now - cached.time() < window.getRefreshTicks() * 50L / 2)) {
+            return cached.summary();
+        }
+        final CompletableFuture<FlowSummary> summary = this.data.getSummary(window, Util.backgroundExecutor());
+        this.summaries.put(window, new CachedSummary(summary, now));
+        return summary;
+    }
+
     private void resolveHistory() {
         if (this.data != null && this.data.pollLoad()) {
-            this.queries.clear();
-            this.rollingQueries.clear();
+            this.clearQueries();
         }
         if (!this.resolve || this.nodes.isEmpty()) {
             return;
@@ -193,13 +213,18 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
         OWNERS.put(resolvedId, this);
         this.nodes.forEach(node -> node.setHistoryId(resolvedId));
         this.resolve = false;
-        this.queries.clear();
-        this.rollingQueries.clear();
+        this.clearQueries();
         if (!this.listening) {
             this.network.getComponent(StorageNetworkComponent.class).addListener(this.listener);
             this.listening = true;
         }
         this.recording = this.nodes.stream().anyMatch(FlowHistoryNode::isActive);
+    }
+
+    private void clearQueries() {
+        this.queries.clear();
+        this.rollingQueries.clear();
+        this.summaries.clear();
     }
 
     private void changed(final MutableResourceList.OperationResult change) {
@@ -233,5 +258,8 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
     }
 
     private record RollingQuery(PlatformResourceKey resource, boolean fuzzy, int windowTicks) {
+    }
+
+    private record CachedSummary(CompletableFuture<FlowSummary> summary, long time) {
     }
 }

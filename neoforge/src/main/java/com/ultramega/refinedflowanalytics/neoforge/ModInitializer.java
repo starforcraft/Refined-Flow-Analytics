@@ -123,7 +123,10 @@ public final class ModInitializer extends AbstractModInitializer {
     }
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {
-        event.enqueueWork(this::registerNetworkComponents);
+        event.enqueueWork(() -> {
+            this.registerNetworkComponents();
+            this.registerNetworkMonitorDeviceTypes();
+        });
     }
 
     private void registerCapabilities(final RegisterCapabilitiesEvent event) {

@@ -70,6 +70,7 @@ public final class ModInitializerImpl extends AbstractModInitializer implements 
             .register(entries -> CreativeModeTabItems.appendColored(entries::accept));
 
         this.registerNetworkComponents();
+        this.registerNetworkMonitorDeviceTypes();
         this.registerLookups();
         this.registerNetworking();
 

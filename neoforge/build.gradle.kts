@@ -10,8 +10,8 @@ repositories {
     }
 }
 
-val modVersion: String by project
-val refinedstorageVersion: String by project
+val modVersion = providers.gradleProperty("modVersion").get()
+val refinedstorageVersion = providers.gradleProperty("refinedstorageVersion").get()
 
 refinedarchitect {
     modId = "refinedflowanalytics"
@@ -22,8 +22,8 @@ refinedarchitect {
 
 base { archivesName.set("refinedflowanalytics-neoforge") }
 
-val commonJava by configurations.existing
-val commonResources by configurations.existing
+val commonJava = configurations.named("commonJava")
+val commonResources = configurations.named("commonResources")
 
 dependencies {
     api(libs.apiguardian)

@@ -13,8 +13,11 @@ import com.ultramega.refinedflowanalytics.registry.ModBlockEntities;
 import com.ultramega.refinedflowanalytics.registry.ModBlocks;
 import com.ultramega.refinedflowanalytics.registry.ModItems;
 import com.ultramega.refinedflowanalytics.registry.ModMenus;
+import com.ultramega.refinedflowanalytics.registry.ModNetworkNodeTypes;
 
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
+import com.refinedmods.refinedstorage.common.api.networking.NetworkMonitorDeviceCategory;
+import com.refinedmods.refinedstorage.common.api.networking.NetworkMonitorDeviceType;
 import com.refinedmods.refinedstorage.common.content.BlockEntityTypeFactory;
 import com.refinedmods.refinedstorage.common.content.ExtendedMenuTypeFactory;
 import com.refinedmods.refinedstorage.common.content.RegistryCallback;
@@ -26,6 +29,8 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+
+import static com.ultramega.refinedflowanalytics.util.RefinedFlowAnalyticsIdentifierUtil.createFlowAnalyticsTranslation;
 
 public abstract class AbstractModInitializer {
     protected final void registerBlocks(final RegistryCallback<Block> callback) {
@@ -64,5 +69,17 @@ public abstract class AbstractModInitializer {
     protected final void registerNetworkComponents() {
         RefinedStorageApi.INSTANCE.getNetworkComponentMapFactory()
             .addFactory(FlowHistoryNetworkComponent.class, FlowHistoryNetworkComponent::new);
+    }
+
+    protected final void registerNetworkMonitorDeviceTypes() {
+        RefinedStorageApi.INSTANCE.registerNetworkMonitorDeviceType(ModNetworkNodeTypes.FLOW_GRID,
+            new NetworkMonitorDeviceType(ContentIds.FLOW_GRID, createFlowAnalyticsTranslation("block", "flow_grid")),
+            NetworkMonitorDeviceCategory.MONITORING);
+        RefinedStorageApi.INSTANCE.registerNetworkMonitorDeviceType(ModNetworkNodeTypes.FLOW_MONITOR,
+            new NetworkMonitorDeviceType(ContentIds.FLOW_MONITOR, createFlowAnalyticsTranslation("block", "flow_monitor")),
+            NetworkMonitorDeviceCategory.MONITORING);
+        RefinedStorageApi.INSTANCE.registerNetworkMonitorDeviceType(ModNetworkNodeTypes.FLOW_DETECTOR,
+            new NetworkMonitorDeviceType(ContentIds.FLOW_DETECTOR, createFlowAnalyticsTranslation("block", "flow_detector")),
+            NetworkMonitorDeviceCategory.MONITORING);
     }
 }

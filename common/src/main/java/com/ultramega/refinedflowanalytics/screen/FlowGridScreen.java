@@ -286,8 +286,10 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         final int rows = (filtered.size() + NUMBER_OF_COLS - 1) / NUMBER_OF_COLS;
         final int maxOffset = Math.max(0, rows * ROW_SPACING - INNER_HEIGHT);
         this.scrollbar.setEnabled(maxOffset > 0);
+        // setMaxOffset scales the offset, restore it so the list does not jump when rows are added or removed
+        final double previousOffset = this.scrollbar.getOffset();
         this.scrollbar.setMaxOffset(maxOffset);
-        this.scrollbar.setOffset(Math.clamp(this.scrollbar.getOffset(), 0, maxOffset));
+        this.scrollbar.setOffset(previousOffset);
         final int offset = (int) this.scrollbar.getOffset();
         final int rowWidth = INNER_WIDTH / NUMBER_OF_COLS + 1;
         this.itemButtons.clear();

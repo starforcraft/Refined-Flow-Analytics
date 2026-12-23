@@ -1,6 +1,7 @@
 package com.ultramega.refinedflowanalytics.network;
 
-import com.refinedmods.refinedstorage.api.network.impl.node.SimpleNetworkNode;
+import com.refinedmods.refinedstorage.api.network.impl.node.ConfigurableEnergyNetworkNode;
+import com.refinedmods.refinedstorage.api.network.node.NetworkNodeType;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -13,7 +14,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
-public class FlowHistoryNode extends SimpleNetworkNode {
+public class FlowHistoryNode extends ConfigurableEnergyNetworkNode {
     private static final String HISTORY_ID = "FlowHistoryId";
 
     private Supplier<Level> levelSupplier = () -> null;
@@ -21,8 +22,8 @@ public class FlowHistoryNode extends SimpleNetworkNode {
     @Nullable
     private UUID historyId;
 
-    public FlowHistoryNode(final long energyUsage) {
-        super(energyUsage);
+    public FlowHistoryNode(final NetworkNodeType type, final long energyUsage) {
+        super(type, energyUsage);
     }
 
     public void setOwner(final Supplier<Level> levelSupplier, final Runnable markDirty) {

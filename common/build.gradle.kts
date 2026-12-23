@@ -10,8 +10,8 @@ repositories {
     }
 }
 
-val modVersion: String by project
-val refinedstorageVersion: String by project
+val modVersion = providers.gradleProperty("modVersion").get()
+val refinedstorageVersion = providers.gradleProperty("refinedstorageVersion").get()
 
 refinedarchitect {
     version = modVersion

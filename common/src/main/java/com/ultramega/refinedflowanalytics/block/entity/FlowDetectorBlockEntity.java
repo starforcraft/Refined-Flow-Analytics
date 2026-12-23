@@ -7,6 +7,7 @@ import com.ultramega.refinedflowanalytics.container.FlowDetectorContainerMenu;
 import com.ultramega.refinedflowanalytics.container.FlowMonitorProperties;
 import com.ultramega.refinedflowanalytics.network.FlowHistoryNode;
 import com.ultramega.refinedflowanalytics.registry.ModBlockEntities;
+import com.ultramega.refinedflowanalytics.registry.ModNetworkNodeTypes;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.FlowDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 
@@ -48,7 +49,10 @@ public class FlowDetectorBlockEntity extends AbstractBaseNetworkNodeContainerBlo
     private FlowDirection flowDirection = FlowDirection.INFLOW;
 
     public FlowDetectorBlockEntity(final BlockPos pos, final BlockState state) {
-        super(ModBlockEntities.getFlowDetector(), pos, state, new FlowHistoryNode(Platform.getServerConfig().getFlowDetectorEnergyUsage()));
+        super(ModBlockEntities.getFlowDetector(), pos, state, new FlowHistoryNode(
+            ModNetworkNodeTypes.FLOW_DETECTOR,
+            Platform.getServerConfig().getFlowDetectorEnergyUsage()
+        ));
         this.filter = FilterWithFuzzyMode.create(ResourceContainerImpl.createForFilter(1), this::setChanged);
         this.mainNetworkNode.setOwner(this::getLevel, this::setChanged);
     }

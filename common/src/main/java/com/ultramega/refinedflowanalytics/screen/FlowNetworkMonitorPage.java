@@ -241,7 +241,8 @@ public class FlowNetworkMonitorPage implements NetworkMonitorPage {
                        final int mouseY) {
         for (final PlacedText text : this.texts) {
             if (viewport.isVisible(y + text.y(), getLineHeight())) {
-                SmallText.render(graphics, Minecraft.getInstance().font, text.text(), viewport.x() + PADDING + text.x(), y + text.y(), text.color(), false, SmallText.DEFAULT_SCALE);
+                SmallText.render(graphics, Minecraft.getInstance().font, text.text(), viewport.x() + PADDING + text.x(), y + text.y(),
+                    text.color(), false, SmallText.DEFAULT_SCALE);
             }
         }
     }

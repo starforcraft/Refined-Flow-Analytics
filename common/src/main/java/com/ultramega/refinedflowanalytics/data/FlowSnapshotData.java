@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.GZIPOutputStream;
@@ -49,8 +50,13 @@ public class FlowSnapshotData extends SavedData {
     // Seven days of active recording, measured in snapshots rather than ticks
     private static final int MAX_COLLECTION_SNAPSHOTS = 20 * 60 * 60 * 24 * 7 / DATA_GRANULARITY;
     private static final int MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET = 209;
+    // Everything that the chart per minute shows. The longer granularities don't need every second.
+    private static final int DETAILED_SNAPSHOTS = MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET * Granularity.MINUTE.getTickAmount() / DATA_GRANULARITY;
+    // Six minutes, which evenly divides an hour, a day and the frames of the longest window of the Network Monitor page
+    private static final int SNAPSHOTS_PER_BLOCK = 6 * Granularity.MINUTE.getTickAmount() / DATA_GRANULARITY;
+    private static final int LONGEST_WINDOW_FRAME = FlowWindow.DAY.getFrameTicks() / DATA_GRANULARITY;
 
-    private final SparseSnapshotHistory<ResourceChangeKey> history = new SparseSnapshotHistory<>(MAX_COLLECTION_SNAPSHOTS);
+    private final SparseSnapshotHistory<ResourceChangeKey> history = new SparseSnapshotHistory<>(MAX_COLLECTION_SNAPSHOTS, DETAILED_SNAPSHOTS, SNAPSHOTS_PER_BLOCK);
     private final SparseSnapshotHistory<ResourceChangeKey> tickHistory = new SparseSnapshotHistory<>(MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET);
     private final Map<ResourceChangeKey, Long> pending = new HashMap<>();
     private final Map<ResourceChangeKey, Long> tickPending = new HashMap<>();
@@ -180,6 +186,7 @@ public class FlowSnapshotData extends SavedData {
             .ifPresent(encoded -> dictionary.put(Integer.toString(id), encoded)));
         tag.putInt("format_version", FORMAT_VERSION);
         tag.putInt("interval_count", this.history.size());
+        tag.putInt("interval_alignment", getAlignment(this.history));
         tag.put("items_map", dictionary);
         tag.put("snapshots", snapshots);
         tag.put("pending", pendingTag);
@@ -211,6 +218,13 @@ public class FlowSnapshotData extends SavedData {
             this.saveFailed = true;
             LOGGER.error("Could not save flow history to {}", target, e);
         });
+    }
+
+    /**
+     * @return where the history starts within a block and a frame, so that both keep their boundaries after loading
+     */
+    static int getAlignment(final SparseSnapshotHistory<ResourceChangeKey> history) {
+        return Math.floorMod(history.getOldestSequence(), LONGEST_WINDOW_FRAME);
     }
 
     private void writeSnapshot(final Path target) throws IOException {
@@ -342,22 +356,36 @@ public class FlowSnapshotData extends SavedData {
         target.unreadableFile = this.unreadableFile;
     }
 
+    public Samples getSamples(final PlatformResourceKey resource, final int granularity, final int limit) {
+        final Samples samples = this.createSamples(granularity, limit);
+        final List<ResourceChangeKey> keys = List.of(new ResourceChangeKey(resource, (short) +1), new ResourceChangeKey(resource, (short) -1));
+        this.forEachRecent(granularity, limit, (index, changes) -> keys.forEach(key -> samples.add(index, key, changes.getOrDefault(key, 0L))));
+        return samples;
+    }
+
+    /**
+     * Checks every changed resource, which takes longer than getting the samples of a single one.
+     */
     public Samples getSamples(final Predicate<PlatformResourceKey> matches, final int granularity, final int limit) {
-        final int intervals = this.intervalsPerFrame(granularity);
-        final SparseSnapshotHistory<ResourceChangeKey> source = this.historyFor(granularity);
-        final int frames = source.frameCount(intervals, limit);
-        final long[] inflow = new long[frames];
-        final long[] outflow = new long[frames];
-        source.forEachRecent(intervals, limit, (index, changes) -> changes.forEach((key, amount) -> {
+        final Samples samples = this.createSamples(granularity, limit);
+        this.forEachRecent(granularity, limit, (index, changes) -> changes.forEach((key, amount) -> {
             if (matches.test(key.resourceKey())) {
-                if (key.sign() > 0) {
-                    inflow[index] += Math.abs(amount);
-                } else {
-                    outflow[index] += Math.abs(amount);
-                }
+                samples.add(index, key, amount);
             }
         }));
-        return new Samples(inflow, outflow);
+        return samples;
+    }
+
+    /**
+     * @return zero-filled samples, so that only intervals with changes have to be added
+     */
+    private Samples createSamples(final int granularity, final int limit) {
+        final int frames = this.historyFor(granularity).frameCount(this.intervalsPerFrame(granularity), limit);
+        return new Samples(new long[frames], new long[frames]);
+    }
+
+    private void forEachRecent(final int granularity, final int limit, final BiConsumer<Integer, Map<ResourceChangeKey, Long>> consumer) {
+        this.historyFor(granularity).forEachRecent(this.intervalsPerFrame(granularity), limit, consumer);
     }
 
     /** Sum the last completed ticks, including idle gaps, without constructing graph sample arrays */
@@ -383,25 +411,13 @@ public class FlowSnapshotData extends SavedData {
 
     public Map<ResourceChangeGranularityKey, long[]> getGenerationDetails(final PlatformResourceKey itemKey,
                                                                           final int desiredGranularity) {
+        final Samples samples = this.getSamples(itemKey, desiredGranularity, MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET);
         final int intervals = this.intervalsPerFrame(desiredGranularity);
-        final SparseSnapshotHistory<ResourceChangeKey> source = this.historyFor(desiredGranularity);
-        final int frames = source.frameCount(intervals, MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET);
-        final long[] inflow = new long[frames];
-        final long[] outflow = new long[frames];
-        final ResourceChangeKey inflowKey = new ResourceChangeKey(itemKey, (short) +1);
-        final ResourceChangeKey outflowKey = new ResourceChangeKey(itemKey, (short) -1);
-        // Only look up this resource; gaps are already represented by zero-filled arrays
-        source.forEachRecent(intervals, MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET, (index, changes) -> {
-            inflow[index] += changes.getOrDefault(inflowKey, 0L);
-            outflow[index] += changes.getOrDefault(outflowKey, 0L);
-        });
-        for (int i = 0; i < outflow.length; i++) {
-            outflow[i] = Math.abs(outflow[i]);
-        }
         final Map<ResourceChangeGranularityKey, long[]> result = new HashMap<>();
-        result.put(new ResourceChangeGranularityKey(itemKey, (short) +1, desiredGranularity), inflow);
-        result.put(new ResourceChangeGranularityKey(itemKey, (short) -1, desiredGranularity), outflow);
-        final long recordedTicks = Math.min(source.size(), (long) frames * intervals) * (desiredGranularity == 1 ? 1 : DATA_GRANULARITY);
+        result.put(new ResourceChangeGranularityKey(itemKey, (short) +1, desiredGranularity), samples.inflow());
+        result.put(new ResourceChangeGranularityKey(itemKey, (short) -1, desiredGranularity), samples.outflow());
+        final long recordedIntervals = Math.min(this.historyFor(desiredGranularity).size(), (long) samples.inflow().length * intervals);
+        final long recordedTicks = recordedIntervals * (desiredGranularity == Granularity.TICK.getTickAmount() ? 1 : DATA_GRANULARITY);
         result.put(new ResourceChangeGranularityKey(itemKey, FlowEstimate.DURATION_SIGN, desiredGranularity), new long[]{recordedTicks});
         return result;
     }
@@ -409,8 +425,7 @@ public class FlowSnapshotData extends SavedData {
     public Map<ResourceChangeKey, Long> getLastSnapshotAggregated(final int desiredGranularity) {
         final Map<ResourceChangeKey, Long> result = new HashMap<>();
         // The resource list needs just the newest frame, not the complete graph window
-        this.historyFor(desiredGranularity).forEachRecent(this.intervalsPerFrame(desiredGranularity), 1,
-            (_, changes) -> changes.forEach((key, amount) -> result.merge(key, amount, Long::sum)));
+        this.forEachRecent(desiredGranularity, 1, (_, changes) -> changes.forEach((key, amount) -> result.merge(key, amount, Long::sum)));
         return result;
     }
 
@@ -433,6 +448,8 @@ public class FlowSnapshotData extends SavedData {
                 throw new IllegalArgumentException("Unsupported flow history format: " + version);
             }
             final int intervals = metadata.getIntOr("interval_count", 0);
+            final int alignment = Math.floorMod(metadata.getIntOr("interval_alignment", 0), LONGEST_WINDOW_FRAME);
+            this.data.history.startAt((long) alignment + Math.max(0, intervals - MAX_COLLECTION_SNAPSHOTS));
             this.seconds = new HistoryCursor(this.data.history, intervals, MAX_COLLECTION_SNAPSHOTS);
             final int tickCount = Math.clamp(metadata.getIntOr("tick_count", 0), 0, MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET);
             this.ticks = new HistoryCursor(this.data.tickHistory, tickCount, MAX_SNAPSHOTS_FOR_CLIENTBOUND_PACKET);
@@ -499,6 +516,9 @@ public class FlowSnapshotData extends SavedData {
     }
 
     public record Samples(long[] inflow, long[] outflow) {
+        private void add(final int index, final ResourceChangeKey key, final long amount) {
+            (key.sign() > 0 ? this.inflow : this.outflow)[index] += Math.abs(amount);
+        }
     }
 
     public record FlowTotals(long inflow, long outflow, int recordedTicks) {

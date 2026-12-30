@@ -28,13 +28,17 @@ import net.minecraft.server.level.ServerLevel;
 public final class FlowHistoryNetworkComponent implements NetworkComponent {
     public static final int MONITOR_SAMPLES = 200;
 
+    // Samples of long time spans barely change within a second, but take the longest to get
+    private static final int REFRESHES_PER_SAMPLE = 12;
+    private static final int MAX_REFRESH_SECONDS = 10;
+
     private static final Set<FlowHistoryNetworkComponent> ACTIVE = new HashSet<>();
     private static final Map<UUID, FlowHistoryNetworkComponent> OWNERS = new HashMap<>();
 
     private final Network network;
     private final Set<FlowHistoryNode> nodes = new HashSet<>();
     private final RootStorageListener listener = this::changed;
-    private final Map<Query, FlowSnapshotData.Samples> queries = new HashMap<>();
+    private final Map<Query, CachedSamples> queries = new HashMap<>();
     private final Map<RollingQuery, FlowSnapshotData.FlowTotals> rollingQueries = new HashMap<>();
 
     @Nullable
@@ -44,6 +48,7 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
     private boolean resolve = true;
     private boolean listening;
     private boolean recording;
+    private long recordedSeconds;
 
     public FlowHistoryNetworkComponent(final Network network) {
         this.network = network;
@@ -126,8 +131,11 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
         }
         return this.queries.computeIfAbsent(new Query(resource, fuzzy, granularity), key -> {
             final ResourceKey normalized = normalizer.apply(resource);
-            return this.data.getSamples(candidate -> normalized.equals(normalizer.apply(candidate)), granularity, MONITOR_SAMPLES);
-        });
+            final FlowSnapshotData.Samples samples = fuzzy
+                ? this.data.getSamples(candidate -> normalized.equals(normalizer.apply(candidate)), granularity, MONITOR_SAMPLES)
+                : this.data.getSamples(resource, granularity, MONITOR_SAMPLES);
+            return new CachedSamples(samples, this.recordedSeconds);
+        }).samples();
     }
 
     public FlowSnapshotData.FlowTotals getRollingFlow(final PlatformResourceKey resource,
@@ -214,11 +222,17 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
         if (this.recording && this.data != null) {
             this.queries.keySet().removeIf(query -> query.granularity() == Granularity.TICK.getTickAmount());
             if (this.data.tick()) {
-                this.queries.clear();
+                this.recordedSeconds++;
+                this.queries.entrySet().removeIf(query ->
+                    this.recordedSeconds - query.getValue().recordedSeconds() >= getRefreshSeconds(query.getKey().granularity()));
             }
             // All detectors querying the same resource share one rolling sum per recorded tick
             this.rollingQueries.clear();
         }
+    }
+
+    private static int getRefreshSeconds(final int granularity) {
+        return Math.clamp(granularity / Granularity.SECOND.getTickAmount() / REFRESHES_PER_SAMPLE, 1, MAX_REFRESH_SECONDS);
     }
 
     private void stopListening() {
@@ -230,6 +244,9 @@ public final class FlowHistoryNetworkComponent implements NetworkComponent {
     }
 
     private record Query(PlatformResourceKey resource, boolean fuzzy, int granularity) {
+    }
+
+    private record CachedSamples(FlowSnapshotData.Samples samples, long recordedSeconds) {
     }
 
     private record RollingQuery(PlatformResourceKey resource, boolean fuzzy, int windowTicks) {

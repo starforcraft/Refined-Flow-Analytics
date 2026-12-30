@@ -10,6 +10,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.FlowDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.MonitorItemVisibility;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 import com.refinedmods.refinedstorage.common.support.AbstractDirectionalBlock;
@@ -44,6 +45,7 @@ public class FlowMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBloc
     public static final String FLOW_TEXT_TAG = "flow_text";
     public static final String GRANULARITY_TAG = "granularity";
     public static final String LINE_STYLE_TAG = "line_style";
+    public static final String VALUE_SCALE_TAG = "value_scale";
 
     private static final String FLOW_IN_TAG = "flow_in";
     private static final String FLOW_OUT_TAG = "flow_out";
@@ -55,6 +57,7 @@ public class FlowMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBloc
     private FlowDirection flowText = FlowDirection.NET;
     private Granularity granularity = Granularity.SECOND;
     private LineStyle lineStyle = LineStyle.EXACT;
+    private ValueScale valueScale = ValueScale.LINEAR;
     private boolean loadingData;
     @Nullable
     private FlowSnapshotData displaySource;
@@ -158,6 +161,17 @@ public class FlowMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBloc
         }
     }
 
+    public ValueScale getValueScale() {
+        return this.valueScale;
+    }
+
+    public void setValueScale(final ValueScale value) {
+        if (this.valueScale != value) {
+            this.valueScale = Objects.requireNonNull(value);
+            this.displaySettingsChanged();
+        }
+    }
+
     private void displaySettingsChanged() {
         this.setChanged();
         this.updateDisplay(true);
@@ -202,6 +216,7 @@ public class FlowMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBloc
         tag.putString(FLOW_TEXT_TAG, this.flowText.name());
         tag.putString(GRANULARITY_TAG, this.granularity.name());
         tag.putString(LINE_STYLE_TAG, this.lineStyle.name());
+        tag.putString(VALUE_SCALE_TAG, this.valueScale.name());
     }
 
     @Override
@@ -217,6 +232,7 @@ public class FlowMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBloc
             this.flowText = FlowMonitorProperties.read(tag.getString(FLOW_TEXT_TAG), FlowDirection.values(), FlowDirection.NET);
             this.granularity = FlowMonitorProperties.read(tag.getString(GRANULARITY_TAG), Granularity.values(), Granularity.SECOND);
             this.lineStyle = FlowMonitorProperties.read(tag.getString(LINE_STYLE_TAG), LineStyle.values(), LineStyle.EXACT);
+            this.valueScale = FlowMonitorProperties.read(tag.getString(VALUE_SCALE_TAG), ValueScale.values(), ValueScale.LINEAR);
         } finally {
             this.loadingData = wasLoading;
         }

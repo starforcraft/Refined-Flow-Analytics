@@ -6,6 +6,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.ResourceView;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import java.util.Objects;
 
@@ -50,6 +51,7 @@ public final class ClientConfigImpl implements ClientConfig {
         private final ModConfigSpec.EnumValue<SortingType> sortingType;
         private final ModConfigSpec.EnumValue<Granularity> granularity;
         private final ModConfigSpec.EnumValue<LineStyle> lineStyle;
+        private final ModConfigSpec.EnumValue<ValueScale> valueScale;
         private final ModConfigSpec.EnumValue<ResourceView> resourceView;
         private final ModConfigSpec.IntValue minimumRefreshIntervalTicks;
 
@@ -64,6 +66,8 @@ public final class ClientConfigImpl implements ClientConfig {
                 .defineEnum("granularity", Granularity.SECOND);
             this.lineStyle = builder.translation(createTranslationKey("flowGrid.lineStyle"))
                 .defineEnum("lineStyle", LineStyle.EXACT);
+            this.valueScale = builder.translation(createTranslationKey("flowGrid.valueScale"))
+                .defineEnum("valueScale", ValueScale.LINEAR);
             this.resourceView = builder.translation(createTranslationKey("flowGrid.resourceView"))
                 .defineEnum("resourceView", ResourceView.CHANGED);
             this.minimumRefreshIntervalTicks = builder.translation(createTranslationKey("flowGrid.minimumRefreshIntervalTicks"))
@@ -110,6 +114,16 @@ public final class ClientConfigImpl implements ClientConfig {
         @Override
         public void setLineStyle(final LineStyle value) {
             ClientConfigImpl.this.setValue(this.lineStyle, value);
+        }
+
+        @Override
+        public ValueScale getValueScale() {
+            return this.valueScale.get();
+        }
+
+        @Override
+        public void setValueScale(final ValueScale value) {
+            ClientConfigImpl.this.setValue(this.valueScale, value);
         }
 
         @Override

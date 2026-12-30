@@ -42,7 +42,7 @@
     "fabric-api": "*",
     "minecraft": "~1.21.1",
     "java": ">=21",
-    "refinedstorage": ">=2.0.9",
+    "refinedstorage": ">=2.0.15",
     "cloth-config2": "*"
   },
   "suggests": {

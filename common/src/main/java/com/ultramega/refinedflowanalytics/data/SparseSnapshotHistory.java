@@ -2,29 +2,62 @@ package com.ultramega.refinedflowanalytics.data;
 
 import java.util.AbstractList;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.Iterables;
+import com.google.common.collect.Iterators;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 
 /**
  * A bounded timeline of fixed-duration intervals. Missing entries are zero-flow intervals.
+ * Intervals that are too old to be shown in detail are merged into blocks, which keeps long histories small.
  */
 final class SparseSnapshotHistory<K> {
     private final int capacity;
+    private final int detailedIntervals;
+    private final int blockSize;
+    private final Deque<Snapshot<K>> blocks = new ArrayDeque<>();
     private final Deque<Snapshot<K>> snapshots = new ArrayDeque<>();
     private long nextSequence;
     private int intervalCount;
 
     SparseSnapshotHistory(final int capacity) {
-        if (capacity <= 0) {
-            throw new IllegalArgumentException("History capacity must be positive");
+        this(capacity, capacity, 1);
+    }
+
+    /**
+     * @param detailedIntervals how many of the newest intervals are never merged
+     * @param blockSize         how many older intervals are merged into one
+     */
+    SparseSnapshotHistory(final int capacity, final int detailedIntervals, final int blockSize) {
+        if (capacity <= 0 || detailedIntervals <= 0 || blockSize <= 0) {
+            throw new IllegalArgumentException("History capacity, detail and block size must be positive");
         }
         this.capacity = capacity;
+        this.detailedIntervals = detailedIntervals;
+        this.blockSize = blockSize;
+    }
+
+    /**
+     * Continues the numbering of a saved history, so that its blocks keep their boundaries.
+     */
+    void startAt(final long sequence) {
+        if (this.intervalCount > 0) {
+            throw new IllegalStateException("The history has already started");
+        }
+        this.nextSequence = sequence;
+    }
+
+    long getOldestSequence() {
+        return this.nextSequence - this.intervalCount;
     }
 
     boolean record(final Map<K, Long> deltas) {
@@ -49,6 +82,7 @@ final class SparseSnapshotHistory<K> {
         this.nextSequence++;
         this.intervalCount = (int) Math.min(this.capacity, (long) this.intervalCount + 1);
         this.removeExpired();
+        this.mergeOld();
         return true;
     }
 
@@ -57,10 +91,11 @@ final class SparseSnapshotHistory<K> {
             throw new IllegalArgumentException("Interval count must not be negative");
         }
         // A full window of zeros stays identical when another idle interval elapses.
-        final boolean changed = intervals > 0 && (this.intervalCount < this.capacity || !this.snapshots.isEmpty());
+        final boolean changed = intervals > 0 && (this.intervalCount < this.capacity || this.storedSize() > 0);
         this.nextSequence += intervals;
         this.intervalCount = (int) Math.min(this.capacity, (long) this.intervalCount + intervals);
         this.removeExpired();
+        this.mergeOld();
         return changed;
     }
 
@@ -77,10 +112,44 @@ final class SparseSnapshotHistory<K> {
     }
 
     private void removeExpired() {
-        final long oldest = this.nextSequence - this.intervalCount;
-        while (!this.snapshots.isEmpty() && this.snapshots.getFirst().sequence() < oldest) {
-            this.snapshots.removeFirst();
+        final long oldest = this.getOldestSequence();
+        removeBefore(this.blocks, oldest);
+        removeBefore(this.snapshots, oldest);
+    }
+
+    private static <K> void removeBefore(final Deque<Snapshot<K>> snapshots, final long oldest) {
+        while (!snapshots.isEmpty() && snapshots.getFirst().sequence() < oldest) {
+            snapshots.removeFirst();
         }
+    }
+
+    private void mergeOld() {
+        while (!this.snapshots.isEmpty()) {
+            final long block = Math.floorDiv(this.snapshots.getFirst().sequence(), (long) this.blockSize);
+            final long end = (block + 1) * this.blockSize;
+            if (end > this.nextSequence - this.detailedIntervals) {
+                return;
+            }
+            final List<Snapshot<K>> old = new ArrayList<>();
+            while (!this.snapshots.isEmpty() && this.snapshots.getFirst().sequence() < end) {
+                old.add(this.snapshots.removeFirst());
+            }
+            // The middle, so that the block counts towards the frame that covers most of it
+            this.blocks.addLast(old.size() == 1 ? old.getFirst() : new Snapshot<>(end - (this.blockSize + 1) / 2, merge(old)));
+        }
+    }
+
+    private static <K> Map<K, Long> merge(final List<Snapshot<K>> snapshots) {
+        final Object2LongOpenHashMap<K> total = new Object2LongOpenHashMap<>();
+        for (final Snapshot<K> snapshot : snapshots) {
+            snapshot.deltas().forEach(total::addTo);
+        }
+        total.trim();
+        return Collections.unmodifiableMap(total);
+    }
+
+    private Iterator<Snapshot<K>> newestFirst() {
+        return Iterators.concat(this.snapshots.descendingIterator(), this.blocks.descendingIterator());
     }
 
     int size() {
@@ -88,6 +157,8 @@ final class SparseSnapshotHistory<K> {
     }
 
     void copyTo(final SparseSnapshotHistory<K> target) {
+        target.blocks.clear();
+        target.blocks.addAll(this.blocks);
         target.snapshots.clear();
         target.snapshots.addAll(this.snapshots);
         target.nextSequence = this.nextSequence;
@@ -103,7 +174,7 @@ final class SparseSnapshotHistory<K> {
 
     void forEachRecent(final int intervalsPerFrame, final int limit, final BiConsumer<Integer, Map<K, Long>> consumer) {
         final int frames = this.frameCount(intervalsPerFrame, limit);
-        final var iterator = this.snapshots.descendingIterator();
+        final var iterator = this.newestFirst();
         while (iterator.hasNext()) {
             final Snapshot<K> snapshot = iterator.next();
             final long fromNewest = (this.nextSequence - 1 - snapshot.sequence()) / intervalsPerFrame;
@@ -129,12 +200,12 @@ final class SparseSnapshotHistory<K> {
     }
 
     int storedSize() {
-        return this.snapshots.size();
+        return this.blocks.size() + this.snapshots.size();
     }
 
     <E extends Exception> void forEachStoredChecked(final StoredConsumer<K, E> consumer) throws E {
-        final long oldest = this.nextSequence - this.intervalCount;
-        for (final Snapshot<K> snapshot : this.snapshots) {
+        final long oldest = this.getOldestSequence();
+        for (final Snapshot<K> snapshot : Iterables.concat(this.blocks, this.snapshots)) {
             consumer.accept((int) (snapshot.sequence() - oldest), snapshot.deltas());
         }
     }
@@ -143,7 +214,7 @@ final class SparseSnapshotHistory<K> {
      * An immutable diagnostic view: zero intervals are expanded only when accessed.
      */
     List<Map<K, Long>> asList() {
-        final List<Snapshot<K>> retained = List.copyOf(this.snapshots);
+        final List<Snapshot<K>> retained = ImmutableList.copyOf(Iterables.concat(this.blocks, this.snapshots));
         final int size = this.intervalCount;
         final long oldest = this.nextSequence - size;
         return new AbstractList<>() {

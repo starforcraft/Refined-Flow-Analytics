@@ -37,6 +37,7 @@ final class FlowSnapshotNbtWriter {
         this.startCompound("data");
         this.writeInt("format_version", formatVersion);
         this.writeInt("interval_count", history.size());
+        this.writeInt("interval_alignment", FlowSnapshotData.getAlignment(history));
         this.writeInt("pending_ticks", pendingTicks);
         this.writeHistory("snapshots", history);
         this.writeDeltas("pending", pending);

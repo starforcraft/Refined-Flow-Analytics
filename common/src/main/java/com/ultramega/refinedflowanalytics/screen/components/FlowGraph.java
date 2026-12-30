@@ -4,6 +4,7 @@ import com.ultramega.refinedflowanalytics.data.FlowEstimate;
 import com.ultramega.refinedflowanalytics.resource.ResourceChangeGranularityKey;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.Granularity;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import com.refinedmods.refinedstorage.common.Platform;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
@@ -51,7 +52,8 @@ public class FlowGraph {
 
     private int left = 0;
     private int bottom = 0;
-    private long maxValue = 1;
+    private GraphScale scale = GraphScale.of(ValueScale.LINEAR, new long[0], new long[0]);
+    private ValueScale valueScale = ValueScale.LINEAR;
     private int pointsAmount = 0;
     private int minimumVisibleSamples = 0;
 
@@ -110,6 +112,13 @@ public class FlowGraph {
         this.setLoading(true);
     }
 
+    public void setValueScale(final ValueScale valueScale) {
+        if (this.valueScale != valueScale) {
+            this.valueScale = valueScale;
+            this.scale = GraphScale.of(valueScale, this.productionData, this.consumptionData);
+        }
+    }
+
     public void setGraphPos(final int graphLeft, final int graphBottom) {
         this.left = graphLeft;
         this.bottom = graphBottom;
@@ -138,8 +147,7 @@ public class FlowGraph {
             .stream(data.getOrDefault(
                 new ResourceChangeGranularityKey(this.itemKey, (short) 0, granularity.getTickAmount()), new long[0]))
             .findAny().orElse(0L);
-        // Equal positive and negative limits keep zero centered, even for one-sided flow.
-        this.maxValue = Math.max(1L, Math.max(this.getMaxProduction(), this.getMaxConsumption()));
+        this.scale = GraphScale.of(this.valueScale, this.productionData, this.consumptionData);
         if (this.selectedIndex >= this.pointsAmount) {
             this.selectedIndex = -1;
         }
@@ -344,8 +352,9 @@ public class FlowGraph {
     }
 
     public double getGuiY(final double value) {
+        // Equal positive and negative limits keep zero centered, even for one-sided flow.
         final double halfHeight = HEIGHT / 2.0;
-        return this.bottom - halfHeight - (value / this.maxValue) * (halfHeight - VERTICAL_PADDING);
+        return this.bottom - halfHeight - this.scale.getHeight(value) * (halfHeight - VERTICAL_PADDING);
     }
 
     private int getSampleIndex(final double mouseX) {

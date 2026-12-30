@@ -69,6 +69,7 @@ final class FlowSnapshotNbtReader {
         final CollectFields metadata = new CollectFields(
             new FieldSelector("data", IntTag.TYPE, "format_version"),
             new FieldSelector("data", IntTag.TYPE, "interval_count"),
+            new FieldSelector("data", IntTag.TYPE, "interval_alignment"),
             new FieldSelector("data", IntTag.TYPE, "tick_count"),
             new FieldSelector("data", IntTag.TYPE, "pending_ticks"),
             new FieldSelector("data", CompoundTag.TYPE, "items_map"),

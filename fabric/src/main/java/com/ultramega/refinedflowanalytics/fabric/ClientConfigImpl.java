@@ -6,6 +6,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.ResourceView;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 import java.util.Objects;
 
@@ -39,6 +40,8 @@ public final class ClientConfigImpl implements ConfigData, ClientConfig {
         private Granularity granularity = Granularity.SECOND;
         @ConfigEntry.Gui.Tooltip
         private LineStyle lineStyle = LineStyle.EXACT;
+        @ConfigEntry.Gui.Tooltip
+        private ValueScale valueScale = ValueScale.LINEAR;
         @ConfigEntry.Gui.Tooltip
         private ResourceView resourceView = ResourceView.CHANGED;
         @ConfigEntry.Gui.Tooltip
@@ -97,6 +100,20 @@ public final class ClientConfigImpl implements ConfigData, ClientConfig {
             Objects.requireNonNull(value);
             if (this.lineStyle != value) {
                 this.lineStyle = value;
+                AutoConfig.getConfigHolder(ClientConfigImpl.class).save();
+            }
+        }
+
+        @Override
+        public ValueScale getValueScale() {
+            return this.valueScale;
+        }
+
+        @Override
+        public void setValueScale(final ValueScale value) {
+            Objects.requireNonNull(value);
+            if (this.valueScale != value) {
+                this.valueScale = value;
                 AutoConfig.getConfigHolder(ClientConfigImpl.class).save();
             }
         }

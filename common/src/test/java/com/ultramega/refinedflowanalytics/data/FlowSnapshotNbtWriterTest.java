@@ -2,18 +2,12 @@ package com.ultramega.refinedflowanalytics.data;
 
 import com.ultramega.refinedflowanalytics.resource.ResourceChangeKey;
 
-import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
-import com.refinedmods.refinedstorage.common.api.RefinedStorageApiProxy;
-import com.refinedmods.refinedstorage.common.api.support.resource.ResourceType;
-import com.refinedmods.refinedstorage.common.support.registry.PlatformRegistryImpl;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
-import com.refinedmods.refinedstorage.common.support.resource.ResourceTypes;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,8 +22,6 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import org.junit.jupiter.api.BeforeAll;
@@ -48,19 +40,7 @@ class FlowSnapshotNbtWriterTest {
 
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        final PlatformRegistryImpl<ResourceType> types = new PlatformRegistryImpl<>();
-        types.register(ResourceLocation.fromNamespaceAndPath("refinedstorage", "item"), ResourceTypes.ITEM);
-        types.register(ResourceLocation.fromNamespaceAndPath("refinedstorage", "fluid"), ResourceTypes.FLUID);
-        final RefinedStorageApi api = (RefinedStorageApi) Proxy.newProxyInstance(RefinedStorageApi.class.getClassLoader(),
-            new Class<?>[]{RefinedStorageApi.class}, (proxy, method, args) -> {
-                if ("getResourceTypeRegistry".equals(method.getName())) {
-                    return types;
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
-        ((RefinedStorageApiProxy) RefinedStorageApi.INSTANCE).setDelegate(api);
+        MinecraftBootstrap.run();
     }
 
     @Test

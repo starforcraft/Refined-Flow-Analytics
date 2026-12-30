@@ -16,6 +16,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirectionSideButtonWidget;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingTypeSideButtonWidget;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScaleSideButtonWidget;
 import com.ultramega.refinedflowanalytics.util.TickScheduler;
 
 import com.refinedmods.refinedstorage.common.api.RefinedStorageClientApi;
@@ -136,6 +137,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         this.addSideButton(new ResourceViewSideButtonWidget(this.getMenu(), this::onResourceViewChanged));
         this.addSideButton(new GranularitySideButtonWidget(this.getMenu(), this::onGranularityChanged));
         this.addSideButton(new LineStyleSideButtonWidget(this.getMenu()));
+        this.addSideButton(new ValueScaleSideButtonWidget(this.getMenu()));
         this.buttonLayout = null;
         this.rebuildItemButtonsIfNeeded();
         this.updateControlVisibility();
@@ -600,6 +602,7 @@ public class FlowGridScreen extends AbstractBaseScreen<FlowGridContainerMenu> {
         }
         super.renderBg(graphics, partialTicks, mouseX, mouseY);
         this.graph.lineStyle = this.getMenu().getLineStyle();
+        this.graph.setValueScale(this.getMenu().getValueScale());
         if (this.showingDetails) {
             this.renderDetailedGenerationStats(graphics, mouseX, mouseY);
         } else {

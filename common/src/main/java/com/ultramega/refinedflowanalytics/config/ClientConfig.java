@@ -5,6 +5,7 @@ import com.ultramega.refinedflowanalytics.screen.sidebuttons.LineStyle;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.ResourceView;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingDirection;
 import com.ultramega.refinedflowanalytics.screen.sidebuttons.SortingType;
+import com.ultramega.refinedflowanalytics.screen.sidebuttons.ValueScale;
 
 public interface ClientConfig {
     FlowGridEntry getFlowGrid();
@@ -25,6 +26,10 @@ public interface ClientConfig {
         LineStyle getLineStyle();
 
         void setLineStyle(LineStyle value);
+
+        ValueScale getValueScale();
+
+        void setValueScale(ValueScale value);
 
         ResourceView getResourceView();
 
